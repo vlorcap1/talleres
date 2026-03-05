@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laboratorios de Creación Digital — Universidades Chile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+  :root{
+    --bg:#080b10;--sfc:#0f1219;--sfc2:#161b24;--border:#1c2232;
+    --accent:#00e5a0;--blue:#3b82f6;--amber:#f59e0b;--purple:#a855f7;--red:#ef4444;
+    --text:#e2e8f0;--muted:#64748b;--muted2:#94a3b8;
+    --fn-d:'Syne',sans-serif;--fn-b:'Space Grotesk',sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:var(--fn-b);font-size:14px;min-height:100vh;overflow-x:hidden;}
+
+  /* ── HEADER ─────────────────────────────────────────────── */
+  header{background:var(--sfc);border-bottom:1px solid var(--border);padding:16px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:200;}
+  .h-title{font-family:var(--fn-d);font-size:20px;font-weight:800;letter-spacing:-.5px;}
+  .h-sub{font-size:11px;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:.5px;}
+  .h-badge{background:rgba(0,229,160,.1);border:1px solid rgba(0,229,160,.3);color:var(--accent);padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;}
+
+  /* ── LAYOUT ──────────────────────────────────────────────── */
+  .wrap{max-width:1600px;margin:0 auto;padding:20px 28px;}
+
+  /* ── KPI ─────────────────────────────────────────────────── */
+  .kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px;}
+  .kpi{background:var(--sfc);border:1px solid var(--border);border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;transition:border-color .2s;}
+  .kpi:hover{border-color:var(--accent);}
+  .kpi::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+  .kc1::after{background:var(--accent)}.kc2::after{background:var(--blue)}.kc3::after{background:var(--amber)}.kc4::after{background:var(--purple)}.kc5::after{background:var(--red)}
+  .kv{font-family:var(--fn-d);font-size:30px;font-weight:800;line-height:1;margin-bottom:2px;}
+  .kl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;}
+  .ks{font-size:10px;color:var(--muted2);margin-top:4px;}
+
+  /* ── MAIN GRID: mapa izq + charts der ───────────────────── */
+  .main-grid{display:grid;grid-template-columns:1fr 420px;gap:14px;margin-bottom:18px;align-items:start;}
+
+  /* ── MAPA ────────────────────────────────────────────────── */
+  .map-card{background:var(--sfc);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+  .map-hdr{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);}
+  .map-hdr-title{font-family:var(--fn-d);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
+  .map-legend{display:flex;flex-wrap:wrap;gap:8px;}
+  .ml-item{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted2);}
+  .ml-dot{width:9px;height:9px;border-radius:50%;}
+  #map{height:540px;background:#0a0e14;}
+
+  /* Leaflet dark tiles overlay */
+  .leaflet-container{background:#0a0e14!important;}
+  .leaflet-popup-content-wrapper{background:var(--sfc2)!important;border:1px solid var(--border)!important;border-radius:10px!important;color:var(--text)!important;box-shadow:0 8px 32px rgba(0,0,0,.6)!important;padding:0!important;}
+  .leaflet-popup-content{margin:0!important;padding:0!important;}
+  .leaflet-popup-tip{background:var(--sfc2)!important;}
+  .leaflet-popup-close-button{color:var(--muted)!important;font-size:18px!important;right:8px!important;top:6px!important;}
+  .leaflet-popup-close-button:hover{color:var(--accent)!important;}
+  .leaflet-control-zoom a{background:var(--sfc2)!important;color:var(--text)!important;border-color:var(--border)!important;}
+  .leaflet-control-zoom a:hover{background:var(--sfc)!important;color:var(--accent)!important;}
+  .leaflet-bar{border:1px solid var(--border)!important;box-shadow:none!important;}
+  .leaflet-control-attribution{background:rgba(8,11,16,.85)!important;color:var(--muted)!important;font-size:9px!important;}
+  .leaflet-control-attribution a{color:var(--muted2)!important;}
+
+  /* popup card */
+  .pop{padding:14px 16px;min-width:220px;max-width:280px;}
+  .pop-tipo{display:inline-block;padding:2px 7px;border-radius:8px;font-size:9px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;margin-bottom:8px;}
+  .pop-name{font-family:var(--fn-d);font-size:14px;font-weight:700;line-height:1.3;margin-bottom:3px;color:var(--text);}
+  .pop-uni{font-size:11px;color:var(--muted2);margin-bottom:8px;line-height:1.4;}
+  .pop-row{display:flex;gap:14px;margin-bottom:8px;}
+  .pop-kv{font-family:var(--fn-d);font-size:16px;font-weight:700;line-height:1;}
+  .pop-kl{font-size:9px;color:var(--muted);text-transform:uppercase;margin-top:1px;}
+  .pop-tags{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:10px;}
+  .pop-tag{background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--muted2);padding:1px 5px;border-radius:4px;font-size:9px;}
+  .pop-link{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--accent);text-decoration:none;font-weight:600;}
+  .pop-link:hover{text-decoration:underline;}
+
+  /* ── CHARTS SIDEBAR ──────────────────────────────────────── */
+  .charts-col{display:flex;flex-direction:column;gap:12px;}
+  .card{background:var(--sfc);border:1px solid var(--border);border-radius:12px;padding:16px 18px;}
+  .ctitle{font-family:var(--fn-d);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;}
+  .bg{margin-bottom:8px;}
+  .bl{display:flex;justify-content:space-between;font-size:10px;color:var(--muted2);margin-bottom:2px;}
+  .bt{background:var(--sfc2);border-radius:3px;height:6px;overflow:hidden;}
+  .bf{height:100%;border-radius:3px;}
+
+  /* region list */
+  .rl{display:flex;flex-direction:column;gap:4px;}
+  .rr{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--border);border-radius:7px;cursor:pointer;transition:all .15s;}
+  .rr:hover,.rr.active{background:rgba(0,229,160,.06);border-color:rgba(0,229,160,.4);}
+  .rn{font-size:11px;font-weight:500;flex:1;min-width:80px;}
+  .rbw{flex:2;background:var(--sfc2);height:4px;border-radius:2px;overflow:hidden;}
+  .rb{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--blue));}
+  .rc{font-size:10px;color:var(--muted);min-width:36px;text-align:right;}
+
+  /* timeline */
+  .tl-wrap{overflow-y:auto;max-height:200px;}
+  .tl-wrap::-webkit-scrollbar{width:3px;}
+  .tl-wrap::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+  .ti{display:flex;align-items:flex-start;gap:8px;padding-bottom:10px;position:relative;}
+  .ti:not(:last-child)::before{content:'';position:absolute;left:15px;top:22px;bottom:0;width:1px;background:var(--border);}
+  .ty{font-size:10px;color:var(--accent);font-weight:700;width:32px;flex-shrink:0;margin-top:2px;}
+  .td2{width:7px;height:7px;border-radius:50%;background:var(--accent);flex-shrink:0;margin-top:4px;box-shadow:0 0 5px rgba(0,229,160,.5);}
+  .tt{font-size:10px;color:var(--muted2);line-height:1.4;}
+  .tt strong{color:var(--text);display:block;font-size:11px;}
+
+  /* ── TOOLBAR + TABLE ─────────────────────────────────────── */
+  .toolbar{display:flex;align-items:center;gap:6px;margin-bottom:12px;flex-wrap:wrap;}
+  .tl-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;white-space:nowrap;}
+  .btn{background:var(--sfc);border:1px solid var(--border);color:var(--muted2);padding:4px 10px;border-radius:20px;font-size:11px;font-family:var(--fn-b);cursor:pointer;transition:all .15s;white-space:nowrap;}
+  .btn:hover,.btn.on{background:rgba(0,229,160,.08);border-color:var(--accent);color:var(--accent);}
+  .sep{width:1px;height:16px;background:var(--border);margin:0 2px;}
+  .sw{position:relative;margin-left:auto;}
+  .sw svg{position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;}
+  .si{background:var(--sfc);border:1px solid var(--border);color:var(--text);padding:5px 10px 5px 26px;border-radius:20px;font-size:11px;font-family:var(--fn-b);outline:none;min-width:170px;transition:border-color .2s;}
+  .si:focus{border-color:var(--accent);}
+  .cnt{font-size:11px;color:var(--muted);white-space:nowrap;}
+  .cnt span{color:var(--accent);font-weight:700;}
+
+  .tbl-wrap{background:var(--sfc);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:22px;}
+  table{width:100%;border-collapse:collapse;}
+  thead tr{background:var(--sfc2);border-bottom:1px solid var(--border);}
+  th{padding:10px 12px;text-align:left;font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;cursor:pointer;user-select:none;white-space:nowrap;}
+  th:hover{color:var(--accent);}th.srt{color:var(--accent);}
+  td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:middle;font-size:12px;}
+  tr:last-child td{border-bottom:none;}
+  tbody tr{transition:background .12s;cursor:pointer;}
+  tbody tr:hover{background:rgba(0,229,160,.03);}
+  .lname{font-weight:600;color:var(--text);font-size:12px;line-height:1.3;}
+  .luni{font-size:10px;color:var(--muted2);margin-top:1px;}
+
+  .badge{display:inline-block;padding:2px 7px;border-radius:8px;font-size:9px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;white-space:nowrap;}
+  .b0{background:rgba(0,229,160,.1);color:var(--accent);border:1px solid rgba(0,229,160,.25);}
+  .b1{background:rgba(59,130,246,.1);color:var(--blue);border:1px solid rgba(59,130,246,.25);}
+  .b2{background:rgba(245,158,11,.1);color:var(--amber);border:1px solid rgba(245,158,11,.25);}
+  .b3{background:rgba(168,85,247,.1);color:var(--purple);border:1px solid rgba(168,85,247,.25);}
+  .b4{background:rgba(239,68,68,.1);color:var(--red);border:1px solid rgba(239,68,68,.25);}
+
+  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;vertical-align:middle;}
+  .da{background:var(--accent)}.du{background:var(--blue)}.dp{background:var(--amber)}
+  .tags{display:flex;flex-wrap:wrap;gap:3px;}
+  .tag{background:var(--sfc2);border:1px solid var(--border);color:var(--muted2);padding:1px 5px;border-radius:5px;font-size:9px;}
+  .lnk{color:var(--muted);text-decoration:none;transition:color .15s;display:inline-flex;align-items:center;gap:3px;font-size:10px;}
+  .lnk:hover{color:var(--accent);}
+  .yr{font-size:12px;color:var(--muted2);}
+  .empty{text-align:center;padding:32px;color:var(--muted);font-size:13px;}
+
+  footer{border-top:1px solid var(--border);padding:12px 28px;display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--muted);}
+  footer a{color:var(--muted2);text-decoration:none;}footer a:hover{color:var(--accent);}
+
+  @media(max-width:1200px){.main-grid{grid-template-columns:1fr;}.charts-col{display:grid;grid-template-columns:1fr 1fr;}}
+  @media(max-width:900px){.kpi-row{grid-template-columns:repeat(3,1fr);}.charts-col{grid-template-columns:1fr;}}
+  @media(max-width:600px){.wrap{padding:10px;}.kpi-row{grid-template-columns:repeat(2,1fr);}.tags{display:none;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="h-title">🔬 Laboratorios de Creación Digital · Chile</div>
+    <div class="h-sub">FabLabs · Makerspaces · Labs Prototipado · Innovación · Universidades 2025</div>
+  </div>
+  <div class="h-badge">Chile · 2025</div>
+</header>
+
+<div class="wrap">
+
+  <!-- KPIs -->
+  <div class="kpi-row">
+    <div class="kpi kc1"><div class="kv">34</div><div class="kl">Laboratorios</div><div class="ks">Identificados a 2025</div></div>
+    <div class="kpi kc2"><div class="kv">13</div><div class="kl">Regiones</div><div class="ks">Con al menos 1 lab</div></div>
+    <div class="kpi kc3"><div class="kv">14</div><div class="kl">FabLabs MIT</div><div class="ks">Red oficial fablabs.io</div></div>
+    <div class="kpi kc4"><div class="kv">13</div><div class="kl">Acceso Abierto</div><div class="ks">A la comunidad</div></div>
+    <div class="kpi kc5"><div class="kv">2011</div><div class="kl">Primer Lab</div><div class="ks">FabLab UAI (primer Chile)</div></div>
+  </div>
+
+  <!-- MAPA + CHARTS -->
+  <div class="main-grid">
+
+    <!-- MAPA -->
+    <div class="map-card">
+      <div class="map-hdr">
+        <span class="map-hdr-title">📍 Distribución Geográfica</span>
+        <div class="map-legend">
+          <div class="ml-item"><div class="ml-dot" style="background:#00e5a0"></div>FabLab</div>
+          <div class="ml-item"><div class="ml-dot" style="background:#3b82f6"></div>Makerspace</div>
+          <div class="ml-item"><div class="ml-dot" style="background:#f59e0b"></div>Lab Prototipado</div>
+          <div class="ml-item"><div class="ml-dot" style="background:#a855f7"></div>Lab Innovación</div>
+          <div class="ml-item"><div class="ml-dot" style="background:#ef4444"></div>Taller Digital</div>
+        </div>
+      </div>
+      <div id="map"></div>
+    </div>
+
+    <!-- CHARTS SIDEBAR -->
+    <div class="charts-col">
+
+      <div class="card">
+        <div class="ctitle">Distribución por tipo</div>
+        <div id="chart-tipo"></div>
+      </div>
+
+      <div class="card">
+        <div class="ctitle">Cobertura regional — click filtra</div>
+        <div class="rl" id="region-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="ctitle">Hitos de creación</div>
+        <div class="tl-wrap"><div id="timeline"></div></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- TOOLBAR -->
+  <div class="toolbar">
+    <span class="tl-lbl">Tipo:</span>
+    <button class="btn on" data-f="tipo" data-v="all">Todos</button>
+    <button class="btn" data-f="tipo" data-v="FabLab">FabLab</button>
+    <button class="btn" data-f="tipo" data-v="Makerspace">Makerspace</button>
+    <button class="btn" data-f="tipo" data-v="Lab Prototipado">Lab Proto.</button>
+    <button class="btn" data-f="tipo" data-v="Lab Innovación">Lab Innov.</button>
+    <button class="btn" data-f="tipo" data-v="Taller Digital">Taller</button>
+    <div class="sep"></div>
+    <span class="tl-lbl">Región:</span>
+    <button class="btn on" data-f="region" data-v="all">Todas</button>
+    <button class="btn" data-f="region" data-v="Metropolitana">RM</button>
+    <button class="btn" data-f="region" data-v="Biobío">Biobío</button>
+    <button class="btn" data-f="region" data-v="Valparaíso">Valparaíso</button>
+    <button class="btn" data-f="region" data-v="Maule">Maule</button>
+    <button class="btn" data-f="region" data-v="Los Ríos">Los Ríos</button>
+    <div class="sw">
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input class="si" id="search" type="text" placeholder="Buscar lab, universidad…">
+    </div>
+    <div class="cnt">Mostrando <span id="cnt">29</span> de 29</div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th data-s="n">Laboratorio ↕</th>
+          <th data-s="t">Tipo ↕</th>
+          <th data-s="r">Región ↕</th>
+          <th data-s="c">Ciudad ↕</th>
+          <th data-s="y">Año ↕</th>
+          <th>Acceso</th>
+          <th>Enfoques</th>
+          <th>URL</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="empty" style="display:none">Sin resultados.</div>
+  </div>
+
+</div>
+
+<footer>
+  <span>Fuentes: fablabs.io · webs institucionales · prensa académica · <strong style="color:var(--muted2)">Marzo 2025</strong></span>
+  <span>34 laboratorios documentados</span>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* ═══════════════════════ DATOS ═══════════════════════════════════════════ */
+const TC={"FabLab":"b0","Makerspace":"b1","Lab Prototipado":"b2","Lab Innovación":"b3","Taller Digital":"b4"};
+const TCOLOR={"FabLab":"#00e5a0","Makerspace":"#3b82f6","Lab Prototipado":"#f59e0b","Lab Innovación":"#a855f7","Taller Digital":"#ef4444"};
+const AD={"Abierto":"da","Universitario":"du","Privado":"dp"};
+
+const LABS=[
+  // ─── METROPOLITANA
+  {n:"FabLab U. de Chile (FAB851)",       u:"Universidad de Chile",               t:"FabLab",         c:"Santiago (Beauchef)", r:"Metropolitana", y:2012,a:"Abierto",      e:["Prototipado","Electrónica","Emprendimiento","Biofabricación"],  url:"http://www.fablab.uchile.cl",       lat:-33.4578, lng:-70.6642},
+  {n:"FABHAUS UC — Lo Contador",          u:"P. U. Católica de Chile",            t:"FabLab",         c:"Providencia",         r:"Metropolitana", y:2020,a:"Universitario",e:["Diseño","Arquitectura","CNC","Red MIT"],                        url:"https://centrodeinnovacion.uc.cl/espacios/fablab/", lat:-33.4196, lng:-70.6181},
+  {n:"Makerspace UC — San Joaquín",       u:"P. U. Católica de Chile",            t:"Makerspace",     c:"Santiago (SJ)",       r:"Metropolitana", y:2022,a:"Abierto",      e:["Interdisciplina","Fabricación","Innovación Social"],             url:"https://www.uc.cl",                 lat:-33.4987, lng:-70.6158},
+  {n:"Fab Lab UAI — Peñalolén",           u:"U. Adolfo Ibáñez",                   t:"FabLab",         c:"Peñalolén",           r:"Metropolitana", y:2011,a:"Universitario",e:["Diseño Industrial","Biomateriales","Robótica","Primer FabLab Chile"], url:"https://designlab.uai.cl/fab-lab-uai/", lat:-33.4899, lng:-70.5136},
+  {n:"Fab Lab UTFSM — San Joaquín",       u:"U. Técnica Federico Santa María",    t:"FabLab",         c:"Santiago (SJ)",       r:"Metropolitana", y:2016,a:"Universitario",e:["Ingeniería","CNC","Impresión 3D"],                             url:"http://fablab.usm.cl/",             lat:-33.4909, lng:-70.6188},
+  {n:"Fab Lab Santiago (CINNDA)",         u:"Independiente / vinc. UDD",          t:"FabLab",         c:"Santiago",            r:"Metropolitana", y:2013,a:"Abierto",      e:["Diseño","Arquitectura","Economía Circular","Biofabricación"],    url:"https://fablabsantiago.org",         lat:-33.444,  lng:-70.650},
+  {n:"FabLab Diseño UDD",                 u:"Universidad del Desarrollo",         t:"FabLab",         c:"Las Condes",          r:"Metropolitana", y:2016,a:"Universitario",e:["Diseño","Corte Láser","Impresión 3D","CNC Router"],             url:"https://fablab.diseno.udd.cl",      lat:-33.392,  lng:-70.502},
+  {n:"Maker Campus UDD — Santiago",       u:"Universidad del Desarrollo",         t:"Taller Digital", c:"Las Condes",          r:"Metropolitana", y:2017,a:"Abierto",      e:["Fabricación Digital","Electrónica","IA","Robótica","STEAM"],     url:"https://ingenieria.udd.cl/maker-campus/", lat:-33.3918, lng:-70.5009},
+  {n:"ExploraTec UDD",                    u:"Universidad del Desarrollo",         t:"Lab Innovación", c:"Las Condes",          r:"Metropolitana", y:2016,a:"Universitario",e:["Robótica","Electrónica","Prototipado Rápido"],                  url:"https://www.udd.cl",                lat:-33.3905, lng:-70.4995},
+  {n:"InnovaLabUA Santiago",              u:"U. Autónoma de Chile",               t:"Lab Innovación", c:"Santiago",            r:"Metropolitana", y:2023,a:"Universitario",e:["Realidad Virtual","Robótica","Simulación Industrial"],          url:"https://www.uautonoma.cl",          lat:-33.460,  lng:-70.663},
+  {n:"Lab Fabricación Digital Duoc UC",  u:"Duoc UC (P. U. Católica)",           t:"Taller Digital", c:"Santiago",            r:"Metropolitana", y:2018,a:"Universitario",e:["Diseño Industrial","CAD/CAM","Prototipado"],                    url:"https://www.duoc.cl",               lat:-33.513,  lng:-70.672},
+  {n:"ProteinLab UTEM",                  u:"U. Tecnológica Metropolitana",        t:"FabLab",         c:"Santiago (Centro)",    r:"Metropolitana", y:2019,a:"Universitario",e:["IoT","Diseño","Textiles Digitales","I+D","Transferencia Tecnol."], url:"https://proteinlab.cl/",            lat:-33.461,  lng:-70.657},
+  {n:"Fab Lab UAI — Viña del Mar",       u:"U. Adolfo Ibáñez (sede VdM)",        t:"FabLab",         c:"Viña del Mar",        r:"Valparaíso",    y:2015,a:"Universitario",e:["Diseño Industrial","Biomateriales","Prototipado Investigación"],   url:"https://designlab.uai.cl/fab-lab-uai/", lat:-33.032, lng:-71.573},
+  {n:"FabLab UVM — R90Lab",              u:"Universidad Viña del Mar",           t:"FabLab",         c:"Viña del Mar",        r:"Valparaíso",    y:2018,a:"Universitario",e:["Arquitectura","Diseño","Prototipado","CNC","Impresión 3D"],      url:"https://r90lab.uvm.cl/reservas-fablab/", lat:-33.025,  lng:-71.550},
+  // ─── COQUIMBO
+  {n:"Biomakerlab UCO",                  u:"Universidad de Coquimbo / vinc.",    t:"Lab Innovación", c:"Coquimbo",            r:"Coquimbo",      y:2021,a:"Abierto",      e:["Biofabricación","Diseño Digital","Impresión 3D","Laser","Biotextiles"], url:"https://biomakerslab.wixsite.com/home", lat:-29.965, lng:-71.336},
+  {n:"FABLAB FIULS",                     u:"Universidad de La Serena",           t:"FabLab",         c:"La Serena",           r:"Coquimbo",      y:2019,a:"Universitario",e:["Ingeniería","Impresión 3D","Corte Láser"],                      url:"https://www.instagram.com/fablabfiuls/", lat:-29.909, lng:-71.246},
+  // ─── ANTOFAGASTA
+  {n:"Maker Lab Ingeniería UCN",          u:"U. Católica del Norte",              t:"Makerspace",     c:"Antofagasta",         r:"Antofagasta",   y:2022,a:"Universitario",e:["CAD","Prototipado","Interdisciplina"],                         url:"https://www.ucn.cl",                lat:-23.679,  lng:-70.410},
+  // ─── VALPARAÍSO
+  {n:"FabLab UV",                         u:"Universidad de Valparaíso",          t:"FabLab",         c:"Valparaíso",          r:"Valparaíso",    y:2018,a:"Abierto",      e:["Fabricación Digital","Innovación","Prototipado"],                url:"http://fablab.uv.cl/",              lat:-33.0459, lng:-71.613},
+  {n:"Aconcagua FabLab / MadLab PUCV",   u:"PUCV — Escuela Arq. y Diseño",      t:"FabLab",         c:"Viña del Mar",        r:"Valparaíso",    y:2014,a:"Universitario",e:["Arquitectura","Diseño","Lab Móvil","CNC"],                      url:"https://www.ead.pucv.cl/espacios/laboratorios/fablab/", lat:-33.0268, lng:-71.582},
+  {n:"Valparaíso Makerspace PUCV",        u:"P. U. Católica de Valparaíso",      t:"Makerspace",     c:"Valparaíso",          r:"Valparaíso",    y:2020,a:"Abierto",      e:["Emprendimiento","Prototipado Ágil","Cowork"],                    url:"https://www.instagram.com/valparaiso_makerspace/", lat:-33.0452, lng:-71.614},
+  // ─── MAULE
+  {n:"FabLab UTalca",                     u:"Universidad de Talca",               t:"FabLab",         c:"Talca",               r:"Maule",         y:2017,a:"Universitario",e:["Impresión 3D","Corte Láser","CNC","Electrónica"],                url:"https://www.fablabs.io/labs/fablabutalca", lat:-35.4058, lng:-71.636},
+  {n:"InnovaLabUA Talca",                 u:"U. Autónoma — Sede Talca",           t:"Lab Innovación", c:"Talca",               r:"Maule",         y:2025,a:"Universitario",e:["Realidad Virtual","Robótica","Diseño Industrial"],               url:"https://www.uautonoma.cl",          lat:-35.4204, lng:-71.678},
+  // ─── O'HIGGINS
+  {n:"Fábrica Digital O'Higgins",         u:"Universidad de O'Higgins",           t:"Lab Innovación", c:"Rancagua",            r:"O'Higgins",     y:2021,a:"Abierto",      e:["Fabricación Digital","Innovación Regional"],                    url:"https://www.fablabs.io/labs/fabricadigitalohiggins", lat:-34.164, lng:-70.742},
+  // ─── BIOBÍO / CONCEPCIÓN
+  {n:"FAUG Lab UdeC",                     u:"Universidad de Concepción",          t:"Lab Innovación", c:"Concepción",          r:"Biobío",        y:2023,a:"Universitario",e:["Arquitectura","Impresión 3D","Corte Láser","CNC"],               url:"http://faug.udec.cl/",              lat:-36.8329, lng:-73.033},
+  {n:"Maker Campus UDD — Concepción",     u:"Universidad del Desarrollo (CCP)",   t:"Taller Digital", c:"Concepción",          r:"Biobío",        y:2017,a:"Abierto",      e:["Fabricación Digital","Electrónica","Arduino","Robótica","IA"],   url:"https://ingenieria.udd.cl/maker-campus/", lat:-36.8214, lng:-73.037},
+  {n:"Fab Lab USM — Concepción",          u:"U. Técnica Federico Santa María",    t:"FabLab",         c:"Concepción",          r:"Biobío",        y:2018,a:"Universitario",e:["Ingeniería","Prototipado","Manufactura Digital"],                url:"https://www.usm.cl",                lat:-36.830,  lng:-73.050},
+  {n:"Lab Fabricación Digital UBB",       u:"U. del Bío-Bío",                     t:"Lab Prototipado",c:"Concepción",          r:"Biobío",        y:2019,a:"Universitario",e:["Arquitectura","Diseño","CNC","Impresión 3D"],                    url:"https://www.ubiobio.cl",            lat:-36.8225, lng:-73.013},
+  // ─── LA ARAUCANÍA
+  {n:"Lab Maker UFRO",                    u:"U. de La Frontera",                  t:"Makerspace",     c:"Temuco",              r:"La Araucanía",  y:2020,a:"Universitario",e:["Innovación","Prototipado","Transferencia Tecnológica"],          url:"https://www.ufro.cl",               lat:-38.746,  lng:-72.617},
+  {n:"InnovaLabUA Temuco",                u:"U. Autónoma — Sede Temuco",          t:"Lab Innovación", c:"Temuco",              r:"La Araucanía",  y:2023,a:"Universitario",e:["Fabricación","Robótica","Ingeniería 2030"],                     url:"https://www.uautonoma.cl",          lat:-38.732,  lng:-72.619},
+  // ─── LOS RÍOS
+  {n:"LeufüLab UACh",                     u:"U. Austral de Chile — FCI",          t:"Lab Prototipado",c:"Valdivia",            r:"Los Ríos",      y:2016,a:"Universitario",e:["Biomedicina","Impresión 3D","CNC Láser","I+D"],                  url:"https://leufulab.cl/",              lat:-39.8325, lng:-73.245},
+  // ─── LOS LAGOS
+  {n:"Fab Lab Christa McAuliffe UACh",    u:"U. Austral de Chile — Pto. Montt",   t:"FabLab",         c:"Puerto Montt",        r:"Los Lagos",     y:2018,a:"Universitario",e:["Ingeniería Civil Industrial","Fabricación Digital"],             url:"https://www.fablabs.io/labs/christa-mcauliffe", lat:-41.490, lng:-72.897},
+  {n:"Lab Prototipado ULagos",            u:"Universidad de Los Lagos",           t:"Lab Prototipado",c:"Puerto Montt",        r:"Los Lagos",     y:2022,a:"Abierto",      e:["Fabricación Digital","Emprendimiento","Vinculación Territorial"], url:"https://www.ulagos.cl",             lat:-41.4937, lng:-72.988},
+  // ─── MAGALLANES
+  {n:"FabLab UMAG",                       u:"U. de Magallanes",                   t:"FabLab",         c:"Punta Arenas",        r:"Magallanes",    y:2023,a:"Abierto",      e:["Electrónica","Impresión 3D","Metal","ANID FIC"],                 url:"https://fablab.umag.cl/",           lat:-53.1687, lng:-70.915},
+  {n:"FabLab Austral UC — Pto. Williams", u:"UC + MIT + UMAG",                    t:"FabLab",         c:"Puerto Williams",     r:"Magallanes",    y:2019,a:"Abierto",      e:["Comunidades Remotas","Educación","Corte Láser","CORFO"],         url:"https://investigacion.uc.cl",       lat:-54.935,  lng:-67.615},
+];
+
+/* ═══════════════════════ ESTADO ══════════════════════════════════════════ */
+let fT="all",fR="all",fS="",sK="y",sD=1;
+let markers=[], map;
+
+function getF(){
+  return LABS.filter(d=>
+    (fT==="all"||d.t===fT)&&
+    (fR==="all"||d.r===fR)&&
+    (!fS||[d.n,d.u,d.c,d.r,...d.e].join(" ").toLowerCase().includes(fS.toLowerCase()))
+  ).sort((a,b)=>{
+    let va=a[sK],vb=b[sK];
+    if(typeof va==="string"){va=va.toLowerCase();vb=vb.toLowerCase();}
+    return va<vb?-sD:va>vb?sD:0;
+  });
+}
+
+/* ═══════════════════════ MAPA LEAFLET ════════════════════════════════════ */
+function initMap(){
+  map = L.map('map',{
+    center:[-37.5, -71.5], zoom:5,
+    zoomControl:true,
+    attributionControl:true
+  });
+
+  // Tile oscuro
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+    subdomains:'abcd', maxZoom:19
+  }).addTo(map);
+
+  LABS.forEach(d=>{
+    const col = TCOLOR[d.t]||'#aaa';
+    const icon = L.divIcon({
+      className:'',
+      html:`<div style="
+        width:14px;height:14px;border-radius:50%;
+        background:${col};
+        border:2px solid rgba(255,255,255,.25);
+        box-shadow:0 0 8px ${col}88;
+        transition:transform .15s;
+      "></div>`,
+      iconSize:[14,14],iconAnchor:[7,7],popupAnchor:[0,-10]
+    });
+
+    const accDot=`<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${d.a==='Abierto'?'#00e5a0':d.a==='Universitario'?'#3b82f6':'#f59e0b'};margin-right:4px;vertical-align:middle;"></span>`;
+    const popup=`<div class="pop">
+      <span class="pop-tipo" style="background:${col}22;color:${col};border:1px solid ${col}44">${d.t}</span>
+      <div class="pop-name">${d.n}</div>
+      <div class="pop-uni">${d.u}</div>
+      <div class="pop-row">
+        <div><div class="pop-kv" style="color:${col}">${d.y}</div><div class="pop-kl">Fundado</div></div>
+        <div><div class="pop-kv" style="color:${col};font-size:12px">${accDot}${d.a}</div><div class="pop-kl">Acceso</div></div>
+      </div>
+      <div class="pop-tags">${d.e.slice(0,4).map(x=>`<span class="pop-tag">${x}</span>`).join('')}</div>
+      ${d.url?`<a class="pop-link" href="${d.url}" target="_blank"><svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>Sitio web</a>`:''}
+    </div>`;
+
+    const m = L.marker([d.lat, d.lng],{icon}).addTo(map).bindPopup(popup,{maxWidth:300});
+    markers.push({lab:d, marker:m});
+  });
+}
+
+function updateMap(){
+  const visible=new Set(getF().map(d=>d.n));
+  markers.forEach(({lab,marker})=>{
+    if(visible.has(lab.n)){
+      if(!map.hasLayer(marker)) marker.addTo(map);
+    } else {
+      if(map.hasLayer(marker)) map.removeLayer(marker);
+    }
+  });
+}
+
+function flyToLab(d){
+  map.flyTo([d.lat, d.lng], 13, {duration:1.2});
+  const found = markers.find(m=>m.lab.n===d.n);
+  if(found) setTimeout(()=>found.marker.openPopup(), 1300);
+}
+
+/* ═══════════════════════ TABLA ═══════════════════════════════════════════ */
+function renderTable(){
+  const data=getF();
+  document.getElementById("cnt").textContent=data.length;
+  const em=document.getElementById("empty"),tb=document.getElementById("tbody");
+  if(!data.length){tb.innerHTML="";em.style.display="block";return;}
+  em.style.display="none";
+  tb.innerHTML=data.map(d=>`
+    <tr onclick="flyToLab(LABS.find(x=>x.n==='${d.n.replace(/'/g,"\\'")}'))">
+      <td><div class="lname">${d.n}</div><div class="luni">${d.u}</div></td>
+      <td><span class="badge ${TC[d.t]||'b3'}">${d.t}</span></td>
+      <td style="font-size:11px;color:var(--muted2)">${d.r}</td>
+      <td style="font-size:11px;color:var(--muted2)">${d.c}</td>
+      <td><span class="yr">${d.y}</span></td>
+      <td><span class="dot ${AD[d.a]||'du'}"></span><span style="font-size:11px;color:var(--muted2)">${d.a}</span></td>
+      <td><div class="tags">${d.e.slice(0,3).map(x=>`<span class="tag">${x}</span>`).join('')}${d.e.length>3?`<span class="tag">+${d.e.length-3}</span>`:""}</div></td>
+      <td>${d.url?`<a class="lnk" href="${d.url}" target="_blank" onclick="event.stopPropagation()"><svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>Ver</a>`:"—"}</td>
+    </tr>`).join("");
+  updateMap();
+}
+
+/* ═══════════════════════ CHART TIPO ══════════════════════════════════════ */
+function renderTipo(){
+  const c={};LABS.forEach(d=>c[d.t]=(c[d.t]||0)+1);
+  const max=Math.max(...Object.values(c)),total=LABS.length;
+  document.getElementById("chart-tipo").innerHTML=Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`
+    <div class="bg">
+      <div class="bl"><span style="color:${TCOLOR[t]||'#aaa'}">${t}</span><span>${n} <span style="color:var(--muted);font-size:9px">(${Math.round(n/total*100)}%)</span></span></div>
+      <div class="bt"><div class="bf" style="width:${n/max*100}%;background:${TCOLOR[t]||'#aaa'}"></div></div>
+    </div>`).join("");
+}
+
+/* ═══════════════════════ REGION LIST ═════════════════════════════════════ */
+function renderRegionList(){
+  const c={};LABS.forEach(d=>c[d.r]=(c[d.r]||0)+1);
+  const max=Math.max(...Object.values(c));
+  const ORD=["Metropolitana","Biobío","Valparaíso","La Araucanía","Los Lagos","Los Ríos","Maule","Coquimbo","Antofagasta","O'Higgins","Magallanes"];
+  document.getElementById("region-list").innerHTML=ORD.filter(r=>c[r]).map(r=>`
+    <div class="rr ${fR===r?'active':''}" onclick="setR('${r}')">
+      <span class="rn">${r}</span>
+      <div class="rbw"><div class="rb" style="width:${c[r]/max*100}%"></div></div>
+      <span class="rc">${c[r]} lab${c[r]>1?'s':''}</span>
+    </div>`).join("");
+}
+
+function setR(r){
+  fR=fR===r?"all":r;
+  document.querySelectorAll("[data-f='region']").forEach(b=>b.classList.toggle("on",b.dataset.v===fR));
+  if(fR!=="all"){
+    const labs=LABS.filter(d=>d.r===fR);
+    if(labs.length){
+      const lats=labs.map(d=>d.lat),lngs=labs.map(d=>d.lng);
+      map.fitBounds([[Math.min(...lats)-.5,Math.min(...lngs)-.5],[Math.max(...lats)+.5,Math.max(...lngs)+.5]]);
+    }
+  } else {
+    map.flyTo([-37.5,-71.5],5,{duration:.8});
+  }
+  renderRegionList();renderTable();
+}
+
+/* ═══════════════════════ TIMELINE ════════════════════════════════════════ */
+function renderTimeline(){
+  const H=[
+    {y:2011,n:"Fab Lab UAI",d:"Primer FabLab de Chile (Peñalolén)"},
+    {y:2012,n:"FabLab UChile",d:"Primer FabLab abierto al público del país"},
+    {y:2013,n:"Fab Lab Santiago",d:"Primer lab independiente de Latinoamérica"},
+    {y:2014,n:"Aconcagua FabLab PUCV",d:"Primer laboratorio móvil de Chile"},
+    {y:2016,n:"LeufüLab · ExploraTec UDD",d:"Biomedicina Valdivia · Las Condes"},
+    {y:2017,n:"Maker Campus UDD",d:"Programa Santiago + Concepción"},
+    {y:2018,n:"FabLab UV · USM CCP",d:"Expansión Valparaíso y Biobío"},
+    {y:2019,n:"FabLab Austral UC",d:"El más austral del mundo (Pto. Williams)"},
+    {y:2022,n:"Makerspace UC · ULagos",d:"Red de 8 talleres UC"},
+    {y:2023,n:"FabLab UMAG · FAUG",d:"Magallanes y Concepción con ANID"},
+    {y:2025,n:"InnovaLabUA Talca",d:"Ingeniería 2030 llega al Maule"},
+  ];
+  document.getElementById("timeline").innerHTML=H.map(h=>`
+    <div class="ti">
+      <div class="ty">${h.y}</div>
+      <div class="td2"></div>
+      <div class="tt"><strong>${h.n}</strong>${h.d}</div>
+    </div>`).join("");
+}
+
+/* ═══════════════════════ EVENTOS ═════════════════════════════════════════ */
+document.querySelectorAll("[data-f='tipo']").forEach(b=>b.addEventListener("click",()=>{
+  fT=b.dataset.v;document.querySelectorAll("[data-f='tipo']").forEach(x=>x.classList.remove("on"));b.classList.add("on");renderTable();
+}));
+document.querySelectorAll("[data-f='region']").forEach(b=>b.addEventListener("click",()=>{
+  fR=b.dataset.v;document.querySelectorAll("[data-f='region']").forEach(x=>x.classList.remove("on"));b.classList.add("on");renderRegionList();renderTable();
+  if(fR!=="all"){
+    const labs=LABS.filter(d=>d.r===fR);
+    if(labs.length){
+      const lats=labs.map(d=>d.lat),lngs=labs.map(d=>d.lng);
+      map.fitBounds([[Math.min(...lats)-.5,Math.min(...lngs)-.5],[Math.max(...lats)+.5,Math.max(...lngs)+.5]]);
+    }
+  } else map.flyTo([-37.5,-71.5],5,{duration:.8});
+}));
+document.getElementById("search").addEventListener("input",e=>{fS=e.target.value;renderTable();});
+document.querySelectorAll("th[data-s]").forEach(th=>th.addEventListener("click",()=>{
+  const k=th.dataset.s;
+  if(sK===k)sD*=-1;else{sK=k;sD=1;}
+  document.querySelectorAll("th[data-s]").forEach(t=>{t.classList.remove("srt");t.textContent=t.textContent.replace(/ [↑↓↕]/,"")+" ↕";});
+  th.classList.add("srt");th.textContent=th.textContent.replace(/ [↑↓↕]/,"")+(sD===1?" ↑":" ↓");
+  renderTable();
+}));
+
+/* ═══════════════════════ INIT ════════════════════════════════════════════ */
+initMap();
+renderTable();
+renderTipo();
+renderRegionList();
+renderTimeline();
+</script>
+</body>
+</html>
